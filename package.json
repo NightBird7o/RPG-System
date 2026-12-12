@@ -1,0 +1,18 @@
+{
+  "name": "rpg-system",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "pg": "^8.16.0",
+    "express-session": "^1.18.1",
+    "connect-pg-simple": "^10.0.0"
+  }
+}
