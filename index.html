@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ficha de Personagem — D&D 5e</title>
+<style>
+:root{--ink:#172033;--muted:#5b6575;--line:#cbd3df;--panel:#edf2f8;--accent:#263b5a}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f9;color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:980px;margin:22px auto;padding:0 14px 40px}
+header{background:var(--accent);color:white;padding:22px;border-radius:14px;margin-bottom:16px}
+h1{font-size:1.55rem;margin:0 0 5px}
+header p{margin:0;color:#e0e8f3;font-size:.92rem}
+.toolbar{display:flex;gap:9px;flex-wrap:wrap;margin:14px 0}
+button{border:0;border-radius:9px;padding:10px 14px;background:var(--accent);color:white;font-weight:650;cursor:pointer}
+button.secondary{background:#e2e8f0;color:var(--ink)}
+.status{color:var(--muted);font-size:.85rem;align-self:center}
+section{background:white;border:1px solid var(--line);border-radius:12px;padding:16px;margin:13px 0;box-shadow:0 2px 8px #15243a0a}
+h2{font-size:1.05rem;margin:0 0 13px;padding:8px 10px;background:var(--panel);border-radius:8px;color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:11px}
+.field{grid-column:span 3;min-width:0}
+.field.wide{grid-column:span 6}.field.full{grid-column:1/-1}.field.half{grid-column:span 6}
+label{display:block;font-size:.78rem;font-weight:700;color:var(--muted);margin:0 0 4px}
+input,textarea,select{width:100%;min-width:0;border:1px solid var(--line);border-radius:7px;padding:9px;background:white;color:var(--ink);font:inherit}
+textarea{min-height:76px;resize:vertical}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stat{border:1px solid var(--line);padding:10px;border-radius:9px}
+.stat strong{display:block;margin-bottom:7px}
+.stat .pair{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:5px 4px;text-align:left;border-bottom:1px solid #e5e9ef}
+th{font-size:.75rem;color:var(--muted)}
+td input{padding:8px}
+.hint{font-size:.82rem;color:var(--muted);margin:8px 0 0}
+@media(max-width:650px){main{margin:10px auto}.field{grid-column:span 6}.field.wide,.field.half{grid-column:span 6}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}section{padding:12px}}
+@media(max-width:390px){.stats{grid-template-columns:1fr}.field{grid-column:1/-1}}
+@media print{body{background:white}main{max-width:none;margin:0;padding:0}header{border-radius:0}.toolbar{display:none}section{break-inside:avoid;box-shadow:none;margin:8px 0;padding:10px}input,textarea{border:1px solid #9aa4b2}button{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Ficha de Personagem — D&D 5ª edição</h1>
+<p>Preencha no navegador. O preenchimento é salvo automaticamente neste aparelho.</p>
+</header>
+<div class="toolbar">
+ <button type="button" onclick="savePDF()">Salvar ficha em PDF</button>
+ <button type="button" class="secondary" onclick="exportData()">Exportar ficha para edição</button>
+ <button type="button" class="secondary" onclick="document.getElementById('importFile').click()">Importar ficha</button>
+ <input id="importFile" type="file" accept=".json,application/json" hidden onchange="importData(event)">
+ <button type="button" class="secondary" onclick="clearForm()">Limpar ficha</button>
+ <span class="status" id="status" aria-live="polite">Salvamento automático ativado.</span>
+</div>
+
+<section><h2>Identidade</h2><div class="grid">
+<div class="field wide"><label for="nome">Nome do personagem</label><input id="nome"></div>
+<div class="field wide"><label for="jogador">Jogador(a)</label><input id="jogador"></div>
+<div class="field"><label for="raca">Raça / espécie</label><input id="raca"></div>
+<div class="field"><label for="classe">Classe e nível</label><input id="classe" placeholder="Ex.: Guerreiro 1"></div>
+<div class="field"><label for="antecedente">Antecedente</label><input id="antecedente"></div>
+<div class="field"><label for="tendencia">Tendência (opcional)</label><input id="tendencia"></div>
+<div class="field"><label for="xp">Experiência (XP)</label><input id="xp" type="number" min="0"></div>
+<div class="field"><label for="inspiracao">Inspiração</label><select id="inspiracao"><option value="">—</option><option>Sim</option><option>Não</option></select></div>
+</div></section>
+
+<section><h2>Atributos</h2><div class="stats">
+<div class="stat"><strong>Força</strong><div class="pair"><div><label for="forca">Valor</label><input id="forca" type="number"></div><div><label for="forca_mod">Modificador</label><input id="forca_mod" placeholder="Ex.: +2"></div></div><label for="forca_save" style="margin-top:8px">Salvaguarda</label><input id="forca_save" placeholder="Ex.: +4"></div>
+<div class="stat"><strong>Destreza</strong><div class="pair"><div><label for="destreza">Valor</label><input id="destreza" type="number"></div><div><label for="destreza_mod">Modificador</label><input id="destreza_mod"></div></div><label for="destreza_save" style="margin-top:8px">Salvaguarda</label><input id="destreza_save"></div>
+<div class="stat"><strong>Constituição</strong><div class="pair"><div><label for="constituicao">Valor</label><input id="constituicao" type="number"></div><div><label for="constituicao_mod">Modificador</label><input id="constituicao_mod"></div></div><label for="constituicao_save" style="margin-top:8px">Salvaguarda</label><input id="constituicao_save"></div>
+<div class="stat"><strong>Inteligência</strong><div class="pair"><div><label for="inteligencia">Valor</label><input id="inteligencia" type="number"></div><div><label for="inteligencia_mod">Modificador</label><input id="inteligencia_mod"></div></div><label for="inteligencia_save" style="margin-top:8px">Salvaguarda</label><input id="inteligencia_save"></div>
+<div class="stat"><strong>Sabedoria</strong><div class="pair"><div><label for="sabedoria">Valor</label><input id="sabedoria" type="number"></div><div><label for="sabedoria_mod">Modificador</label><input id="sabedoria_mod"></div></div><label for="sabedoria_save" style="margin-top:8px">Salvaguarda</label><input id="sabedoria_save"></div>
+<div class="stat"><strong>Carisma</strong><div class="pair"><div><label for="carisma">Valor</label><input id="carisma" type="number"></div><div><label for="carisma_mod">Modificador</label><input id="carisma_mod"></div></div><label for="carisma_save" style="margin-top:8px">Salvaguarda</label><input id="carisma_save"></div>
+</div><p class="hint">Modificador é o número somado aos testes. Salvaguardas são testes para resistir a efeitos e perigos.</p></section>
+
+<section><h2>Combate</h2><div class="grid">
+<div class="field"><label for="ca">Classe de Armadura (CA)</label><input id="ca"></div>
+<div class="field"><label for="iniciativa">Iniciativa</label><input id="iniciativa"></div>
+<div class="field"><label for="deslocamento">Deslocamento</label><input id="deslocamento"></div>
+<div class="field"><label for="pvmax">PV máximos</label><input id="pvmax"></div>
+<div class="field"><label for="pvatual">PV atuais</label><input id="pvatual"></div>
+<div class="field"><label for="pvtemp">PV temporários</label><input id="pvtemp"></div>
+<div class="field"><label for="dadosvida">Dados de vida</label><input id="dadosvida" placeholder="Ex.: 1d10"></div>
+<div class="field"><label for="proficiencia">Bônus de proficiência</label><input id="proficiencia" placeholder="Ex.: +2"></div>
+<div class="field full"><label for="pericias">Perícias e bônus</label><textarea id="pericias" placeholder="Ex.: Percepção +3; Furtividade +5"></textarea></div>
+<div class="field full"><label for="idiomas">Idiomas e outras proficiências</label><textarea id="idiomas"></textarea></div>
+</div></section>
+
+<section><h2>Ataques e armas</h2><div style="overflow-x:auto"><table><thead><tr><th>Arma / ataque</th><th>Bônus</th><th>Dano</th><th>Tipo</th><th>Observações</th></tr></thead><tbody id="weapons"></tbody></table></div></section>
+
+<section><h2>Habilidades e características</h2><label for="habilidades">Características de raça, classe, talentos e outras habilidades</label><textarea id="habilidades" style="min-height:110px"></textarea></section>
+
+<section><h2>Magias (se usar)</h2><div class="grid">
+<div class="field"><label for="atributo_magia">Atributo de conjuração</label><input id="atributo_magia"></div>
+<div class="field"><label for="cd_magia">CD para resistir às magias</label><input id="cd_magia"></div>
+<div class="field"><label for="bonus_magia">Bônus de ataque mágico</label><input id="bonus_magia"></div>
+<div class="field full"><label for="espacos">Espaços de magia disponíveis / usados</label><textarea id="espacos"></textarea></div>
+<div class="field full"><label for="magias">Magias conhecidas ou preparadas</label><textarea id="magias" style="min-height:110px" placeholder="Nome da magia, alcance, efeito e observações"></textarea></div>
+</div></section>
+
+<section><h2>Equipamento</h2><div class="grid">
+<div class="field full"><label for="equipamento">Armas, armaduras, ferramentas e itens</label><textarea id="equipamento" style="min-height:110px"></textarea></div>
+<div class="field wide"><label for="dinheiro">Dinheiro (PC / PP / PO / PE / PL)</label><input id="dinheiro"></div>
+</div></section>
+
+<section><h2>Personalidade e história</h2><div class="grid">
+<div class="field full"><label for="personalidade">Personalidade</label><textarea id="personalidade"></textarea></div>
+<div class="field full"><label for="ideais">Ideais</label><textarea id="ideais"></textarea></div>
+<div class="field full"><label for="vinculos">Vínculos</label><textarea id="vinculos"></textarea></div>
+<div class="field full"><label for="defeitos">Defeitos</label><textarea id="defeitos"></textarea></div>
+<div class="field full"><label for="anotacoes">Aparência, objetivos e anotações</label><textarea id="anotacoes" style="min-height:110px"></textarea></div>
+</div></section>
+<p class="hint">A ficha é um apoio simplificado. As opções e regras dependem da versão de D&D escolhida pelo mestre.</p>
+</main>
+<script>
+const fields = [...document.querySelectorAll('input, textarea, select')];
+const storageKey = 'ficha-dnd5e-preenchivel-v1';
+const statusEl = document.getElementById('status');
+for(let i=0;i<4;i++){
+  const tr=document.createElement('tr');
+  ['arma','bonus','dano','tipo','obs'].forEach((part)=>{
+    const td=document.createElement('td');
+    const input=document.createElement('input');
+    input.id=`arma_${i+1}_${part}`;
+    input.setAttribute('aria-label',`Ataque ${i+1}: ${part}`);
+    td.appendChild(input);tr.appendChild(td);
+    fields.push(input);
+  });
+  document.getElementById('weapons').appendChild(tr);
+}
+function save(){
+  const data={}; fields.forEach(el=>data[el.id]=el.value);
+  try{localStorage.setItem(storageKey,JSON.stringify(data));statusEl.textContent='Salvo automaticamente neste aparelho.'}
+  catch(e){statusEl.textContent='Não foi possível salvar automaticamente neste navegador.'}
+}
+function load(){
+  try{
+    const data=JSON.parse(localStorage.getItem(storageKey)||'{}');
+    fields.forEach(el=>{if(Object.prototype.hasOwnProperty.call(data,el.id))el.value=data[el.id]});
+  }catch(e){}
+}
+fields.forEach(el=>el.addEventListener('input',save));
+function clearForm(){
+  if(!confirm('Tem certeza de que deseja apagar todos os campos desta ficha?'))return;
+  fields.forEach(el=>el.value='');
+  localStorage.removeItem(storageKey);
+  statusEl.textContent='Ficha limpa.';
+}
+function exportData(){
+  const data={};fields.forEach(el=>data[el.id]=el.value);
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download='dados-da-ficha-dnd.json';a.click();
+  URL.revokeObjectURL(url);
+}
+function importData(event){
+  const file=event.target.files && event.target.files[0];
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const data=JSON.parse(reader.result);
+      if(!data || typeof data!=='object' || Array.isArray(data))throw new Error('Arquivo inválido');
+      fields.forEach(el=>{
+        if(Object.prototype.hasOwnProperty.call(data,el.id)){
+          el.value=String(data[el.id] ?? '');
+        }
+      });
+      save();
+      statusEl.textContent='Ficha importada com sucesso.';
+    }catch(e){
+      alert('Não foi possível importar. Selecione um arquivo JSON exportado por esta ficha.');
+    }
+    event.target.value='';
+  };
+  reader.onerror=()=>{
+    alert('Não foi possível ler o arquivo selecionado.');
+    event.target.value='';
+  };
+  reader.readAsText(file);
+}
+function savePDF(){
+  save();
+  window.print();
+}
+load();
+</script>
+</body>
+</html>
