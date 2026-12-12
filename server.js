@@ -22,14 +22,57 @@ app.use(express.json({limit:'512kb'}));
 app.use(session({name:'rpg.sid',store:new (connectPg(session))({pool,createTableIfMissing:true}),secret:e.SESSION_SECRET,resave:false,saveUninitialized:false,cookie:{httpOnly:true,secure:true,sameSite:'lax',maxAge:86400000}}));
 app.use((req,res,next)=>{if(!['GET','HEAD','OPTIONS'].includes(req.method)&&req.get('origin')!==origin)return res.sendStatus(403);next()});
 const api='https://discord.com/api/v10';
-async function discord(route,token){const r=await fetch(api+route,{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000)});if(!r.ok){const err=Error('Discord request failed');err.status=r.status;throw err}return r.json()}
-async function role(req){if(!req.session.token)return null;try{const m=await discord('/users/@me/guilds/'+e.DISCORD_GUILD_ID+'/member',req.session.token);return m.roles.includes(e.DISCORD_MASTER_ROLE_ID)?'master':m.roles.includes(e.DISCORD_PLAYER_ROLE_ID)?'player':null}catch(err){if([403,404].includes(err.status))return null;throw err}}
-async function auth(req,res,next){if(!req.session.user)return res.status(401).json({error:'Entre com Discord.'});try{req.role=await role(req);if(!req.role)return res.status(403).json({error:'Cargo necessário no Discord.'});next()}catch(err){res.status(err.status===401?401:503).json({error:'Não foi possível verificar seu acesso. Entre novamente ou tente mais tarde.'})}}
+const roleChecks=new Map();
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function upstreamError(status,stage){const err=Error('Discord unavailable');err.status=status;err.stage=stage;return err}
+async function discord(route,token){
+  const stage=route.includes('/guilds/')?'member':'identity';
+  for(let attempt=0;attempt<2;attempt++){
+    const r=await fetch(api+route,{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000)});
+    if(r.ok)return r.json();
+    if(r.status===429&&attempt===0){const retry=Number(r.headers.get('retry-after'));if(retry>0&&retry<=3){await delay(Math.ceil(retry*1000)+100);continue}}
+    throw upstreamError(r.status,stage);
+  }
+}
+async function role(req,{fresh=false}={}){
+  const token=req.session.token;if(!token)return null;
+  const key=crypto.createHash('sha256').update(token).digest('hex');
+  const existing=roleChecks.get(key);
+  if(existing?.pending)return existing.pending;
+  if(!fresh&&existing&&existing.until>Date.now())return existing.value;
+  const pending=(async()=>{try{const m=await discord('/users/@me/guilds/'+e.DISCORD_GUILD_ID+'/member',token);return m.roles.includes(e.DISCORD_MASTER_ROLE_ID)?'master':m.roles.includes(e.DISCORD_PLAYER_ROLE_ID)?'player':null}catch(err){if([403,404].includes(err.status))return null;throw err}})();
+  roleChecks.set(key,{pending});
+  try{const value=await pending;roleChecks.set(key,{value,until:Date.now()+8000});return value}catch(err){roleChecks.delete(key);throw err}
+}
+setInterval(()=>{for(const [k,v] of roleChecks)if(!v.pending&&v.until<Date.now())roleChecks.delete(k)},30000).unref();
+async function auth(req,res,next){
+  if(!req.session.user)return res.status(401).json({error:'Entre com Discord.'});
+  try{req.role=await role(req,{fresh:!['GET','HEAD'].includes(req.method)||req.path.startsWith('/api/characters')||req.path==='/sheet'});if(!req.role)return res.status(403).json({error:'Cargo necessário no Discord.'});next()}
+  catch(err){console.warn('Discord access check:',err.stage||'network',err.status||err.name);if(err.status===401)return res.status(401).json({error:'Sessão expirada. Entre novamente.'});res.set('Retry-After','5');res.status(503).json({error:'Discord temporariamente indisponível. Tente novamente em alguns segundos, sem sair da conta.'})}
+}
 app.get('/health',async(req,res)=>{await pool.query('SELECT 1');res.json({ok:true})});
 app.get('/auth/discord',(req,res)=>{req.session.state=crypto.randomBytes(32).toString('hex');req.session.stateTime=Date.now();const q=new URLSearchParams({client_id:e.DISCORD_CLIENT_ID,redirect_uri:e.DISCORD_REDIRECT_URI,response_type:'code',scope:'identify guilds.members.read',state:req.session.state});req.session.save(err=>err?res.sendStatus(500):res.redirect('https://discord.com/oauth2/authorize?'+q))});
-app.get('/auth/discord/callback',async(req,res)=>{if(!req.session.state||req.query.state!==req.session.state||Date.now()-req.session.stateTime>600000||typeof req.query.code!=='string')return res.status(400).send('Login cancelado ou expirado. Volte ao portal.');delete req.session.state;delete req.session.stateTime;const r=await fetch(api+'/oauth2/token',{method:'POST',body:new URLSearchParams({client_id:e.DISCORD_CLIENT_ID,client_secret:e.DISCORD_CLIENT_SECRET,grant_type:'authorization_code',code:req.query.code,redirect_uri:e.DISCORD_REDIRECT_URI}),signal:AbortSignal.timeout(10000)});if(!r.ok)return res.status(401).send('Falha no login do Discord.');const t=await r.json();const u=await discord('/users/@me',t.access_token);await new Promise((resolve,reject)=>req.session.regenerate(err=>err?reject(err):resolve()));req.session.token=t.access_token;req.session.user={id:u.id,name:u.global_name||u.username};if(!await role(req)){await new Promise(resolve=>req.session.destroy(resolve));return res.status(403).send('Você precisa do cargo Mestre ou Jogadores no servidor.')}req.session.save(err=>err?res.sendStatus(500):res.redirect('/portal'))});
+function loginError(res,message,status=400){return res.status(status).type('html').send('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RPG System — Login</title><body style="font:16px system-ui;padding:24px"><h1>RPG System</h1><p>'+message+'</p><p><a href="/portal">Voltar ao portal</a></p></body></html>')}
+app.get('/auth/discord/callback',async(req,res)=>{
+  if(!req.session.state||req.query.state!==req.session.state||Date.now()-req.session.stateTime>600000||typeof req.query.code!=='string')return loginError(res,'Login cancelado ou expirado. Inicie um novo login.');
+  delete req.session.state;delete req.session.stateTime;
+  try{
+    const r=await fetch(api+'/oauth2/token',{method:'POST',body:new URLSearchParams({client_id:e.DISCORD_CLIENT_ID,client_secret:e.DISCORD_CLIENT_SECRET,grant_type:'authorization_code',code:req.query.code,redirect_uri:e.DISCORD_REDIRECT_URI}),signal:AbortSignal.timeout(10000)});
+    if(!r.ok)throw upstreamError(r.status,'token');
+    const t=await r.json();const u=await discord('/users/@me',t.access_token);
+    await new Promise((resolve,reject)=>req.session.regenerate(err=>err?reject(err):resolve()));
+    req.session.token=t.access_token;req.session.user={id:u.id,name:u.global_name||u.username};
+    if(!await role(req,{fresh:true})){await new Promise(resolve=>req.session.destroy(resolve));res.clearCookie('rpg.sid',{secure:true,httpOnly:true,sameSite:'lax',path:'/'});return loginError(res,'Você precisa do cargo Mestre ou Jogadores no servidor.',403)}
+    await new Promise((resolve,reject)=>req.session.save(err=>err?reject(err):resolve()));return res.redirect('/portal');
+  }catch(err){
+    console.warn('Discord login:',err.stage||'network/session',err.status||err.name);
+    if(req.session?.user)await new Promise(resolve=>req.session.destroy(()=>resolve()));
+    res.clearCookie('rpg.sid',{secure:true,httpOnly:true,sameSite:'lax',path:'/'});
+    return loginError(res,'Não foi possível concluir a autenticação. Se o Discord estiver limitando as tentativas, aguarde alguns segundos e inicie um novo login.',503);
+  }
+});
 app.get('/api/me',auth,(req,res)=>res.json({...req.session.user,role:req.role}));
-app.post('/auth/logout',(req,res)=>req.session.destroy(err=>{if(err)return res.sendStatus(500);res.clearCookie('rpg.sid',{secure:true,httpOnly:true,sameSite:'lax'});res.sendStatus(204)}));
+app.post('/auth/logout',(req,res)=>{if(req.session.token)roleChecks.delete(crypto.createHash('sha256').update(req.session.token).digest('hex'));req.session.destroy(err=>{if(err)return res.sendStatus(500);res.clearCookie('rpg.sid',{secure:true,httpOnly:true,sameSite:'lax',path:'/'});res.sendStatus(204)})});
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function valid(d){return d&&typeof d==='object'&&!Array.isArray(d)&&Object.keys(d).length<=fields.size&&Object.entries(d).every(([k,v])=>fields.has(k)&&typeof v==='string'&&v.length<=30000)&&typeof d.nome==='string'&&d.nome.trim().length>0&&d.nome.length<=150}
 app.get('/api/characters',auth,async(req,res)=>{const r=await pool.query("SELECT id,owner,owner_name,data->>'nome' AS name,data->>'classe' AS class,status,feedback,updated_at,revision FROM characters WHERE owner=$1 OR $2 ORDER BY updated_at DESC",[req.session.user.id,req.role==='master']);res.json(r.rows)});
